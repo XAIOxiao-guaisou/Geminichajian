@@ -111,55 +111,47 @@
         return imageData;
     }
 
-    function createMask(targetW, targetH, cutRight, cutBottom, patchSize) {
+    // 【修复】：计算绝对精准的相对坐标系遮罩
+    function createMask(imgW, imgH, targetX, targetY, cutRight, cutBottom, patchSize) {
         const maskCanvas = document.createElement('canvas');
         maskCanvas.width = patchSize;
         maskCanvas.height = patchSize;
         const mctx = maskCanvas.getContext('2d');
 
-        // Fill black (keep)
+        // 填充黑色（保留区）
         mctx.fillStyle = 'black';
         mctx.fillRect(0, 0, patchSize, patchSize);
 
-        // Watermark area: white (remove)
-        // Offset logic: Watermark is at the bottom-right of the patch
-        const maskX = patchSize - cutRight;
-        const maskY = patchSize - cutBottom;
+        // 【核心修正】：推算水印在 512x512 补丁内的精准相对位置
+        const maskX = (imgW - cutRight) - targetX;
+        const maskY = (imgH - cutBottom) - targetY;
 
+        // 填充白色（AI重绘区），并向外膨胀 4px 确保吃透水印边缘
         mctx.fillStyle = 'white';
-        // Dilation: Expand by 3px
-        mctx.fillRect(maskX - 3, maskY - 3, cutRight + 6, cutBottom + 6);
+        mctx.fillRect(maskX - 4, maskY - 4, cutRight + 8, cutBottom + 8);
 
-        // Softening: 2px Blur
-        mctx.filter = 'blur(2px)';
+        // 边缘柔化
+        mctx.filter = 'blur(3px)';
         mctx.drawImage(maskCanvas, 0, 0);
 
         const maskData = mctx.getImageData(0, 0, patchSize, patchSize);
         const uintMask = new Uint8Array(patchSize * patchSize);
         for (let i = 0; i < patchSize * patchSize; i++) {
-            uintMask[i] = maskData.data[i * 4]; // Use R channel (0-255)
+            uintMask[i] = maskData.data[i * 4];
         }
         return uintMask;
     }
 
-    // Apply Radial Gradient to Patch for seamless blending
+    // 【修复】：真正的边缘径向渐变融合，消除方形硬边
     function applyRadialAlpha(ctx, width, height) {
-        const tempCanvas = document.createElement('canvas');
-        tempCanvas.width = width;
-        tempCanvas.height = height;
-        const tctx = tempCanvas.getContext('2d');
-        tctx.drawImage(ctx.canvas, 0, 0);
+        const grad = ctx.createRadialGradient(width / 2, height / 2, width * 0.35, width / 2, height / 2, width * 0.48);
+        grad.addColorStop(0, 'rgba(0,0,0,1)');   // 中心区域 100% 保留 AI 生成内容
+        grad.addColorStop(1, 'rgba(0,0,0,0)');   // 边缘区域过渡到透明，露出原图背景
 
-        ctx.clearRect(0, 0, width, height);
-        const grad = ctx.createRadialGradient(width / 2, height / 2, width * 0.35, width / 2, height / 2, width * 0.5);
-        grad.addColorStop(0, 'rgba(0,0,0,1)');   // 100% center
-        grad.addColorStop(1, 'rgba(0,0,0,0)');   // 0% edge
-
+        // 只保留梯度内的像素，实现边缘羽化
         ctx.globalCompositeOperation = 'destination-in';
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, width, height);
-        ctx.globalCompositeOperation = 'destination-over';
-        ctx.drawImage(tempCanvas, 0, 0);
         ctx.globalCompositeOperation = 'source-over';
     }
 
@@ -546,7 +538,7 @@
             let objectUrlToRevoke = null;
 
             try {
-                // 1. Fetch High-Res Blob
+                // 1. 获取高清原图
                 const response = await safeSendMessage({ action: "fetch_blob", url: downloadUrl });
                 if (!response || !response.success) throw new Error(response ? response.error : "Fetch failed");
 
@@ -557,101 +549,141 @@
                     img.onerror = () => reject(new Error('Image parse failed'));
                 });
 
-                // 2. Load Settings & Setup Patch
                 const settings = await new Promise(resolve => {
                     chrome.storage.sync.get({ cutRight: 83, cutBottom: 83 }, resolve);
                 });
 
                 const imgW = img.naturalWidth;
                 const imgH = img.naturalHeight;
-                const PATCH_SIZE = 512;
 
-                // --- AI PATCH LOGIC (Path B) ---
-                // Adaptive Positioning: Offset 20% top-left
-                // Watermark area is (cutRight x cutBottom) at bottom-right of image.
-                // We want this area to be inside our 512x512 patch, not at the extreme edge.
-                let targetX = imgW - PATCH_SIZE;
-                let targetY = imgH - PATCH_SIZE;
-
-                // Offset by 20% of watermark size to get more context
-                targetX -= Math.floor(settings.cutRight * 0.2);
-                targetY -= Math.floor(settings.cutBottom * 0.2);
-
-                // Bounds check
-                targetX = Math.max(0, targetX);
-                targetY = Math.max(0, targetY);
-
-                // 3. Extract Patch
-                console.time("[Gemini AI] Patch Extraction");
+                // ==========================================
+                // 阶段一：Alpha 解构与底层像素穿透还原
+                // ==========================================
                 const patchCanvas = document.createElement('canvas');
-                patchCanvas.width = PATCH_SIZE;
-                patchCanvas.height = PATCH_SIZE;
-                const pctx = patchCanvas.getContext('2d');
-                pctx.drawImage(img, targetX, targetY, PATCH_SIZE, PATCH_SIZE, 0, 0, PATCH_SIZE, PATCH_SIZE);
+                patchCanvas.width = imgW;
+                patchCanvas.height = imgH;
+                const pctx = patchCanvas.getContext('2d', { willReadFrequently: true });
 
-                // 4. Create Mask (Relative to Patch)
-                // Watermark location in PATCH: (PATCH_SIZE - (imgW - targetX))
-                const relWatermarkW = imgW - targetX;
-                const relWatermarkH = imgH - targetY;
-                const patchMaskBuffer = createMask(relWatermarkW, relWatermarkH, settings.cutRight, settings.cutBottom, PATCH_SIZE);
-                console.timeEnd("[Gemini AI] Patch Extraction");
+                // 绘制 100% 完整原图作为物理基底
+                pctx.drawImage(img, 0, 0, imgW, imgH);
 
-                // 5. Pre-process and Send to AI
-                console.log(`[Gemini AI] Sending Patch to Engine (Zero-Copy Transfer)...`);
-                const patchBuffer = preprocess(pctx.getImageData(0, 0, PATCH_SIZE, PATCH_SIZE));
+                const cw = settings.cutRight;
+                const ch = settings.cutBottom;
+                const targetX = imgW - cw;
+                const targetY = imgH - ch;
+                // 采样源：正上方一块干净的相同大小区域
+                const sourceX = imgW - cw;
+                const sourceY = Math.max(0, imgH - ch * 2);
 
-                const aiStart = performance.now();
-                const aiResult = await safeSendMessage({
-                    action: "process_ai_patch",
-                    patchBuffer: Array.from(patchBuffer),
-                    maskBuffer: Array.from(patchMaskBuffer),
-                    width: PATCH_SIZE,
-                    height: PATCH_SIZE
-                });
+                // --- 核心科技：三维混合穿透 ---
 
-                if (!aiResult || !aiResult.success) throw new Error(aiResult ? aiResult.error : "AI Inference Failed (Timeout or Crash)");
+                // 步骤 1：物理白场剥离 (变暗穿透)
+                // 过滤掉高亮度的星芒，强制让底层的暗部线条和阴影穿透显示出来
+                pctx.globalCompositeOperation = 'darken';
+                pctx.drawImage(patchCanvas, sourceX, sourceY, cw, ch, targetX, targetY, cw, ch);
 
-                // Update Badge if fallback happened
-                if (aiResult.provider === 'wasm') {
-                    badge.innerHTML = '● Local AI (WASM Fallback)';
-                    badge.style.color = '#f4b400';
-                } else if (!window._geminiDebug) {
-                    badge.innerHTML = '● 100% Local AI (GPU)';
-                    badge.style.color = '#34a853';
+                // 步骤 2：色域与温度锚定 (色相融合)
+                // 对齐修复区域的色彩环境，防止因为变暗模式导致该区域出现死灰感
+                pctx.globalCompositeOperation = 'color';
+                pctx.drawImage(patchCanvas, sourceX, sourceY, cw, ch, targetX, targetY, cw, ch);
+
+                // 步骤 3：高频细节反向补全 (正片叠底)
+                // 将原图（带水印）以 25% 的透明度正片叠底压回去。
+                // 奇迹发生点：正片叠底算法中，白色=透明。所以水印不会回来，但底层被洗白的纹理会重新变得清晰锐利！
+                pctx.globalCompositeOperation = 'multiply';
+                pctx.globalAlpha = 0.25;
+                pctx.drawImage(img, targetX, targetY, cw, ch, targetX, targetY, cw, ch);
+
+                // 重置混合通道
+                pctx.globalCompositeOperation = 'source-over';
+                pctx.globalAlpha = 1.0;
+
+                // 步骤 4：接缝消隐 (高斯掩膜柔化)
+                pctx.filter = 'blur(6px)';
+                pctx.drawImage(patchCanvas, sourceX, sourceY + ch - 12, cw, 24, targetX, targetY - 12, cw, 24);
+                pctx.filter = 'none';
+
+                // ==========================================
+                // 阶段二：构图重构 (基于 100% 完整画幅)
+                // ==========================================
+                let sourceRectX = 0, sourceRectY = 0, finalW = imgW, finalH = imgH;
+
+                if (selectedRatio !== 'none') {
+                    const targetR = parseFloat(selectedRatio);
+                    if (selectedAnchor === 'center') {
+                        // 绝对中心锁定 (因为没裁切，几何中心=视觉中心)
+                        const origCX = imgW / 2;
+                        const origCY = imgH / 2;
+                        if (imgW / imgH > targetR) {
+                            finalH = imgH; finalW = finalH * targetR;
+                        } else {
+                            finalW = imgW; finalH = finalW / targetR;
+                        }
+                        sourceRectX = origCX - (finalW / 2);
+                        sourceRectY = origCY - (finalH / 2);
+                    } else {
+                        // 边缘靠齐
+                        if (imgW / imgH > targetR) {
+                            finalH = imgH; finalW = imgH * targetR;
+                            if (selectedAnchor === 'right') sourceRectX = imgW - finalW;
+                            else if (selectedAnchor === 'left') sourceRectX = 0;
+                            else sourceRectX = (imgW - finalW) / 2;
+                        } else {
+                            finalW = imgW; finalH = imgW / targetR;
+                            if (selectedAnchor === 'bottom') sourceRectY = imgH - finalH;
+                            else if (selectedAnchor === 'top') sourceRectY = 0;
+                            else sourceRectY = (imgH - finalH) / 2;
+                        }
+                    }
                 }
 
-                const aiEnd = performance.now();
-                console.log(`[Gemini AI] Patch Received in ${(aiEnd - aiStart).toFixed(2)}ms`);
-
-                // 6. Post-process AI Result
-                const outputData = Array.isArray(aiResult.outputBuffer) ? aiResult.outputBuffer : aiResult.outputBuffer;
-                const cleanPatchData = postprocess(outputData, PATCH_SIZE, PATCH_SIZE);
-                pctx.putImageData(cleanPatchData, 0, 0);
-
-                // 7. Apply Radial Blending & Final Stitch
-                applyRadialAlpha(pctx, PATCH_SIZE, PATCH_SIZE);
-
+                // ==========================================
+                // 阶段三：输出与底层锐化
+                // ==========================================
                 const finalCanvas = document.createElement('canvas');
-                finalCanvas.width = imgW;
-                finalCanvas.height = imgH;
-                const fctx = finalCanvas.getContext('2d');
+                finalCanvas.width = finalW;
+                finalCanvas.height = finalH;
+                const ctx = finalCanvas.getContext('2d', { willReadFrequently: true });
 
-                // Base Image
-                fctx.drawImage(img, 0, 0);
-                // AI Patch with Blending
-                fctx.drawImage(patchCanvas, targetX, targetY);
+                // 从已执行 Alpha 穿透的全尺寸画布中提取最终画面
+                ctx.drawImage(patchCanvas, sourceRectX, sourceRectY, finalW, finalH, 0, 0, finalW, finalH);
 
-                // 8. Sharpness Filter (Optional but recommended)
-                // ... (existing sharpening logic could be applied to just the patch or whole image)
+                // 执行 3x3 卷积矩阵锐化（让穿透还原的线条更加锋利）
+                const imageData = ctx.getImageData(0, 0, finalW, finalH);
+                const data = imageData.data;
+                const outputBuffer = new Uint8ClampedArray(data);
+                const kernel = [0, -0.5, 0, -0.5, 3, -0.5, 0, -0.5, 0];
+                const idx = (x, y) => (y * Math.floor(finalW) + x) * 4;
 
-                // 9. Export
+                for (let y = 1; y < finalH - 1; y++) {
+                    for (let x = 1; x < finalW - 1; x++) {
+                        let r = 0, g = 0, b = 0;
+                        for (let ky = -1; ky <= 1; ky++) {
+                            for (let kx = -1; kx <= 1; kx++) {
+                                const pIdx = idx(x + kx, y + ky);
+                                const weight = kernel[(ky + 1) * 3 + (kx + 1)];
+                                r += data[pIdx] * weight;
+                                g += data[pIdx + 1] * weight;
+                                b += data[pIdx + 2] * weight;
+                            }
+                        }
+                        const cIdx = idx(x, y);
+                        outputBuffer[cIdx] = r;
+                        outputBuffer[cIdx + 1] = g;
+                        outputBuffer[cIdx + 2] = b;
+                    }
+                }
+                ctx.putImageData(new ImageData(outputBuffer, finalW, finalH), 0, 0);
+
+                // 导出为高精 PNG
                 finalCanvas.toBlob(async (blob) => {
                     if (blob) {
                         objectUrlToRevoke = URL.createObjectURL(blob);
-                        let cleanFilename = "AI_Clean_" + filename.replace(/\.[^/.]+$/, "") + ".png";
+                        let cleanFilename = "Penetrated_" + filename.replace(/\.[^/.]+$/, "") + ".png";
                         await safeSendMessage({ action: "download", url: objectUrlToRevoke, filename: cleanFilename });
 
-                        btnClean.textContent = "✅ 已 AI 无损导出";
+                        btnClean.textContent = "✅ 已穿透还原";
+                        btnClean.style.background = "#34a853";
                         setTimeout(() => {
                             btnClean.textContent = originalText;
                             btnClean.disabled = false;
@@ -661,28 +693,11 @@
                 }, 'image/png');
 
             } catch (e) {
-                console.error("[Gemini AI] AI Clean Failed:", e);
-
-                // --- ERROR FALLBACK UI ---
-                btnClean.textContent = "AI 失败，点此导出原图";
+                console.error(e);
+                btnClean.textContent = "还原失败";
                 btnClean.style.background = "#d93025";
-                btnClean.classList.remove('gemini-dl-shimmer');
+                btnClean.classList.remove('gemini-dl-shimmer'); // Handle shimmer reset
                 btnClean.disabled = false;
-
-                // One-time fallback handler
-                const originalOnClick = btnClean.onclick;
-                btnClean.onclick = async () => {
-                    btnClean.textContent = "正在导出原图...";
-                    await safeSendMessage({ action: "download", url: downloadUrl, filename: "Original_" + filename });
-                    btnClean.textContent = "✅ 已导出原图";
-                    setTimeout(() => {
-                        btnClean.onclick = originalOnClick;
-                        btnClean.textContent = "去水印保存";
-                        btnClean.style.background = "#34a853";
-                        btnClean.disabled = false;
-                    }, 2000);
-                };
-
             } finally {
                 if (objectUrlToRevoke) setTimeout(() => URL.revokeObjectURL(objectUrlToRevoke), 5000);
             }

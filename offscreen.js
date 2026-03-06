@@ -161,12 +161,12 @@ async function handleInpaint(request, sendResponse) {
         if (!session) throw new Error("Session Lost after initialization");
 
         const { patchBuffer, maskBuffer, width, height } = request;
-        
+
         // Robust buffer acquisition (v2.3.14): handle both TypedArray and plain Array (serialized objects)
-        const patchData = Array.isArray(patchBuffer) ? new Uint8Array(patchBuffer) : 
-                         (patchBuffer instanceof Uint8Array ? patchBuffer : new Uint8Array(patchBuffer?.buffer || patchBuffer || []));
+        const patchData = Array.isArray(patchBuffer) ? new Uint8Array(patchBuffer) :
+            (patchBuffer instanceof Uint8Array ? patchBuffer : new Uint8Array(patchBuffer?.buffer || patchBuffer || []));
         const maskData = Array.isArray(maskBuffer) ? new Uint8Array(maskBuffer) :
-                        (maskBuffer instanceof Uint8Array ? maskBuffer : new Uint8Array(maskBuffer?.buffer || maskBuffer || []));
+            (maskBuffer instanceof Uint8Array ? maskBuffer : new Uint8Array(maskBuffer?.buffer || maskBuffer || []));
 
         remoteLog(`Telemetry: Nexus+ Input [Patch: ${patchData.length}b, Mask: ${maskData.length}b] Size: ${width}x${height}`);
 
@@ -189,11 +189,26 @@ async function handleInpaint(request, sendResponse) {
         const results = await session.run({ image: imageTensor, mask: maskTensor });
         const end = performance.now();
 
-        // 2. Re-normalization (Float32 [0.0-1.0] -> Uint8 [0-255])
-        const float32Output = results.output.data;
+        // 【核心修正 1】：安全提取输出张量 (兼容不同导出的 ONNX 节点命名)
+        const outputKey = Object.keys(results)[0];
+        const float32Output = results[outputKey].data;
+
+        // 【核心修正 2】：智能探测归一化状态，防止乘以 255 导致的纯白过曝
+        let isPreNormalized = false;
+        // 采样探测：如果发现任何值大于 1.5，说明模型已经输出了 0-255 的色值
+        for (let i = 0; i < 1000; i++) {
+            if (float32Output[i] > 1.5) {
+                isPreNormalized = true;
+                break;
+            }
+        }
+
         const uint8Output = new Uint8Array(float32Output.length);
         for (let i = 0; i < float32Output.length; i++) {
-            uint8Output[i] = Math.max(0, Math.min(255, Math.round(float32Output[i] * 255)));
+            let val = float32Output[i];
+            if (Number.isNaN(val)) val = 0; // 防护 NaN 黑块
+            if (!isPreNormalized) val = val * 255.0; // 仅在模型输出 0-1 时执行缩放
+            uint8Output[i] = Math.max(0, Math.min(255, Math.round(val)));
         }
 
         const outputBuffer = uint8Output.buffer;
