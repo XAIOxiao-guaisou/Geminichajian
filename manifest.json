@@ -1,0 +1,66 @@
+{
+    "manifest_version": 3,
+    "name": "Gemini Image Downloader Pro",
+    "version": "1.3",
+    "icons": {
+        "16": "icons/icon16.png",
+        "48": "icons/icon48.png",
+        "128": "icons/icon128.png"
+    },
+    "action": {
+        "default_title": "Gemini Image Downloader Pro控制中心",
+        "default_icon": {
+            "16": "icons/icon16.png",
+            "48": "icons/icon48.png",
+            "128": "icons/icon128.png"
+        }
+    },
+    "description": "Automatically download full-resolution images from Gemini chats.",
+    "permissions": [
+        "downloads",
+        "storage",
+        "declarativeNetRequest",
+        "offscreen",
+        "webRequest"
+    ],
+    "options_ui": {
+        "page": "options.html",
+        "open_in_tab": true
+    },
+    "content_security_policy": {
+        "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+    },
+    "host_permissions": [
+        "https://gemini.google.com/*",
+        "https://*.googleusercontent.com/*",
+        "https://*.google.com/*"
+    ],
+    "background": {
+        "service_worker": "background.js"
+    },
+    "content_scripts": [
+        {
+            "matches": [
+                "https://gemini.google.com/*"
+            ],
+            "js": [
+                "content.js"
+            ],
+            "run_at": "document_start"
+        }
+    ],
+    "web_accessible_resources": [
+        {
+            "resources": [
+                "inject.js",
+                "models/*.onnx",
+                "libs/*.wasm",
+                "libs/*.js",
+                "libs/*.mjs"
+            ],
+            "matches": [
+                "https://gemini.google.com/*"
+            ]
+        }
+    ]
+}

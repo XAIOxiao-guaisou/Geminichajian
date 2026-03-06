@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Gemini Image Downloader Pro Setting</title>
+    <style>
+        body {
+            font-family: 'Google Sans', sans-serif;
+            padding: 30px;
+            background: #202124;
+            color: #e8eaed;
+        }
+
+        .container {
+            max-width: 450px;
+            background: #292a2d;
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid #3c4043;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #8ab4f8;
+            border-bottom: 1px solid #3c4043;
+            padding-bottom: 10px;
+        }
+
+        .item {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #9aa0a6;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 10px;
+            background: #3c4043;
+            border: 1px solid #5f6368;
+            border-radius: 6px;
+            color: white;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #8ab4f8;
+            color: #202124;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        button:hover {
+            background: #aecbfa;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h2>Gemini Image Downloader Pro Setting</h2>
+        <div class="item">
+            <label>右侧裁切宽度 (像素)</label>
+            <input type="number" id="cutRight" value="83">
+        </div>
+        <div class="item">
+            <label>底部裁切高度 (像素)</label>
+            <input type="number" id="cutBottom" value="83">
+        </div>
+        <button id="save">保存并应用</button>
+    </div>
+    <script src="options.js"></script>
+</body>
+
+</html>
