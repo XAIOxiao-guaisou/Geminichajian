@@ -123,12 +123,14 @@ def build_unified_package():
     with open(os.path.join(backend_dir, "lama_server.py"), 'w', encoding='utf-8') as f:
         f.write(clean_server)
         
-    for script in ["启动AI服务.bat"]:
-        if os.path.exists(script):
-            with open(script, 'r', encoding='utf-8') as f:
-                content = sanitize_content(f.read())
-            with open(os.path.join(backend_dir, script), 'w', encoding='utf-8') as f:
-                f.write(content)
+    if system == "windows":
+        with open(os.path.join(backend_dir, "启动AI服务.bat"), "w", encoding="utf-8") as f:
+            f.write("@echo off\n")
+            f.write("chcp 65001 >nul\n")
+            f.write("title Gemini AI Server - Portable CPU Version\n")
+            f.write("echo 正在启动完全离线的 Gemini AI 服务...\n")
+            f.write(".\\python\\python.exe lama_server.py\n")
+            f.write("pause\n")
                 
     # macOS/Linux 追加 shell script
     if system != "windows":
