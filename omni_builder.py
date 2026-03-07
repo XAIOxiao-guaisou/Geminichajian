@@ -161,11 +161,11 @@ def build_unified_package():
 
     print("\n>>> 开始第五步：静态加载所有离线依赖库 <<<")
     subprocess.check_call([
-        abs_python_exe, "-m", "pip", "install", "--no-cache-dir",
+        abs_python_exe, "-m", "pip", "install", "--no-cache-dir", "--no-warn-script-location",
         "--index-url", "https://download.pytorch.org/whl/cpu"
     ] + TORCH_REQUIREMENTS[0].split())
     
-    subprocess.check_call([abs_python_exe, "-m", "pip", "install", "--no-cache-dir"] + GENERAL_REQUIREMENTS)
+    subprocess.check_call([abs_python_exe, "-m", "pip", "install", "--no-cache-dir", "--no-warn-script-location"] + GENERAL_REQUIREMENTS)
 
     print("[-] 清理 PIP 缓存以极限缩减体积...")
     if system == "windows":
