@@ -15,8 +15,8 @@ WIN_URL = f"https://github.com/indygreg/python-build-standalone/releases/downloa
 MAC_ARM_URL = f"https://github.com/indygreg/python-build-standalone/releases/download/{PBS_RELEASE}/cpython-{PYTHON_VERSION}+{PBS_RELEASE}-aarch64-apple-darwin-install_only.tar.gz"
 MAC_X86_URL = f"https://github.com/indygreg/python-build-standalone/releases/download/{PBS_RELEASE}/cpython-{PYTHON_VERSION}+{PBS_RELEASE}-x86_64-apple-darwin-install_only.tar.gz"
 
-REQUIREMENTS = [
-    "torch==2.2.2 torchvision==0.17.2",  # Will use specific extra-index-url for CPU
+TORCH_REQUIREMENTS = ["torch==2.2.2 torchvision==0.17.2"]
+GENERAL_REQUIREMENTS = [
     "iopaint",
     "fastapi",
     "uvicorn",
@@ -162,11 +162,10 @@ def build_unified_package():
     print("\n>>> 开始第五步：静态加载所有离线依赖库 <<<")
     subprocess.check_call([
         abs_python_exe, "-m", "pip", "install", "--no-cache-dir",
-        "torch==2.2.2", "torchvision==0.17.2", 
         "--index-url", "https://download.pytorch.org/whl/cpu"
-    ])
-    other_reqs = [r for r in REQUIREMENTS if "torch" not in r]
-    subprocess.check_call([abs_python_exe, "-m", "pip", "install", "--no-cache-dir"] + other_reqs)
+    ] + TORCH_REQUIREMENTS[0].split())
+    
+    subprocess.check_call([abs_python_exe, "-m", "pip", "install", "--no-cache-dir"] + GENERAL_REQUIREMENTS)
 
     print("[-] 清理 PIP 缓存以极限缩减体积...")
     if system == "windows":
