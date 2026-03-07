@@ -1,0 +1,40 @@
+name: Build Gemini Extension Mac Offline Bundle
+
+on:
+  workflow_dispatch:  # 允许在 GitHub 网页上手动点击按钮触发打包
+  push:
+    branches:
+      - "2.0.0_ai"      # 当且仅当推送代码到此分支时自动触发
+
+jobs:
+  build-mac:
+    name: Build on macOS Apple Silicon
+    runs-on: macos-latest  # 微软机房提供的最新版 Mac
+    
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+          
+      - name: Run Omni Builder on Mac
+        run: |
+          echo "开始在 GitHub 官方 Mac 服务器上执行离线环境剥离与物理打包..."
+          python3 omni_builder.py
+          
+      - name: Upload Mac Zip to Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gemini_Extension_v2.0_Mac
+          path: Gemini_Extension_v2.0.zip
+          retention-days: 7
+          
+      - name: Create Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: Gemini_Extension_v2.0.zip
+          name: "Mac Offline Pack Release ${{ github.ref_name }}"
