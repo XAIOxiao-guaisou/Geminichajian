@@ -50,12 +50,17 @@ def _pick_device() -> str:
 DEVICE = _pick_device()
 MODEL: Optional[nn.Module] = None
 
-# ── 路径配置 ──────────────────────────────────────────────────
-CACHE_DIR    = Path.home() / ".cache" / "lama_server"
-LAMA_PT      = CACHE_DIR / "big-lama" / "models" / "best.ckpt"
-# torch.hub 缓存目录（跨平台：自动适配 Windows/Mac/Linux）
-LAMA_HUB_DIR = Path(torch.hub.get_dir()) / "advimman_lama_main"
+# ── 路径配置 (完全便携化) ──────────────────────────────────────
+BASE_DIR     = Path(__file__).resolve().parent
+MODELS_DIR   = BASE_DIR / "models"
+MODELS_DIR.mkdir(parents=True, exist_ok=True)
 
+# 强制接管 torch 的默认 Hub 路径到绿色便携版包内
+torch.hub.set_dir(str(MODELS_DIR))
+
+CACHE_DIR    = MODELS_DIR / "lama_server"
+LAMA_PT      = CACHE_DIR / "big-lama" / "models" / "best.ckpt"
+LAMA_HUB_DIR = MODELS_DIR / "advimman_lama_main"
 
 # ─────────────────────────────────────────────────────────────
 # lifespan

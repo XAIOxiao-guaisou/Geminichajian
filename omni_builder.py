@@ -129,6 +129,24 @@ def build_for_current_platform():
     print("[ 组装 ] 正在拷贝核心路由和启动器...")
     shutil.copy("lama_server.py", bundle_path)
     
+    # 5.1 提前下载并在包内锁定所有大模型和框架源码
+    print("[ 模型 ] 触发包内模型缓存构建，正在拉取 big-lama 权重与网络架构库...")
+    download_script = os.path.join(bundle_path, "pre_download_models.py")
+    with open(download_script, "w", encoding="utf-8") as f:
+        f.write("import lama_server\n")
+        f.write("import traceback\n")
+        f.write("try:\n")
+        f.write("    print('>>> 开始在当前独立环境中下载并植入模型...')\n")
+        f.write("    lama_server.DEVICE = 'cpu'\n")
+        f.write("    lama_server._load_lama()\n")
+        f.write("    print('✅ 模型已物理锁定在打包环境内')\n")
+        f.write("except Exception as e:\n")
+        f.write("    print(f'模型内嵌化遭遇错误: {e}')\n")
+        f.write("    traceback.print_exc()\n")
+        
+    subprocess.check_call([abs_python_exe, "pre_download_models.py"], cwd=bundle_path)
+    os.remove(download_script)
+    
     # 创建各个平台的一键运行脚本
     if system == "windows":
         with open(os.path.join(bundle_path, "启动AI服务.bat"), "w", encoding="utf-8") as f:
