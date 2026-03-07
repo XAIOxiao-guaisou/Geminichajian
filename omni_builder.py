@@ -22,7 +22,7 @@ REQUIREMENTS = [
     "uvicorn",
     "pillow",
     "numpy",
-    "pytorch_lightning",
+    "pytorch-lightning",
     "opencv-python-headless",
     "python-multipart",
     "huggingface_hub",
