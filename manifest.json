@@ -1,39 +1,35 @@
 {
     "manifest_version": 3,
     "name": "Gemini Image Downloader Pro",
-    "version": "1.3",
+    "version": "1.8",
     "icons": {
         "16": "icons/icon16.png",
         "48": "icons/icon48.png",
         "128": "icons/icon128.png"
     },
     "action": {
-        "default_title": "Gemini Image Downloader Pro控制中心",
+        "default_title": "Antigravity 引擎控制中心",
         "default_icon": {
             "16": "icons/icon16.png",
             "48": "icons/icon48.png",
             "128": "icons/icon128.png"
         }
     },
-    "description": "Automatically download full-resolution images from Gemini chats.",
+    "description": "Provide dual-engine watermark handling: Pixel Penetration or Composition Cropping.",
     "permissions": [
         "downloads",
         "storage",
-        "declarativeNetRequest",
-        "offscreen",
-        "webRequest"
+        "declarativeNetRequest"
     ],
     "options_ui": {
         "page": "options.html",
         "open_in_tab": true
     },
-    "content_security_policy": {
-        "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
-    },
     "host_permissions": [
         "https://gemini.google.com/*",
         "https://*.googleusercontent.com/*",
-        "https://*.google.com/*"
+        "https://*.google.com/*",
+        "http://127.0.0.1:8080/*"
     ],
     "background": {
         "service_worker": "background.js"
@@ -53,10 +49,7 @@
         {
             "resources": [
                 "inject.js",
-                "models/*.onnx",
-                "libs/*.wasm",
-                "libs/*.js",
-                "libs/*.mjs"
+                "icons/*"
             ],
             "matches": [
                 "https://gemini.google.com/*"

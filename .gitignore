@@ -10,3 +10,8 @@ build/
 *.md
 LICENSE
 .gitattributes
+
+# Build outputs
+build_offline/
+*.zip
+*.tar.gz
