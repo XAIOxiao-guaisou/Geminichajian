@@ -25,7 +25,10 @@ REQUIREMENTS = [
     "pytorch_lightning",
     "opencv-python-headless",
     "python-multipart",
-    "huggingface_hub"
+    "huggingface_hub",
+    "kornia",
+    "omegaconf",
+    "timm"
 ]
 
 def remove_python_comments(code):
