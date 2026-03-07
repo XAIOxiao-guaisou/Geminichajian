@@ -44,7 +44,7 @@ def _pick_device() -> str:
         log.info("检测到 Apple Silicon MPS，使用 MPS 加速")
         return "mps"
     
-    log.info("未检测到 GPU，使用 CPU 推理（已进行物理核心优化绑定）")
+    log.info("已启用便携版纯 CPU 推理架构（自带物理多核调度器优化）")
     return "cpu"
 
 DEVICE = _pick_device()
