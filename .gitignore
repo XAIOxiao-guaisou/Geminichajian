@@ -7,6 +7,5 @@ Thumbs.db
 .idea/
 dist/
 build/
-*.md
 LICENSE
 .gitattributes
