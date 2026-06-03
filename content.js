@@ -77,25 +77,218 @@
     // UI Helper: Download Prompt
     // -----------------------------------------------------
     function getOrCreateContainer() {
-        let container = document.getElementById('gemini-downloader-container');
-        if (!container) {
-            container = document.createElement('div');
-            container.id = 'gemini-downloader-container';
-            container.style.cssText = `
+        let host = document.getElementById('gemini-downloader-host');
+        if (!host) {
+            host = document.createElement('div');
+            host.id = 'gemini-downloader-host';
+            host.style.cssText = `
                 position: fixed;
                 bottom: 20px;
                 right: 20px;
-                z-index: 99999;
-                display: flex;
-                flex-direction: column;
-                gap: 15px;
-                max-height: 80vh;
-                overflow-y: auto;
+                z-index: 2147483647; /* Maximum z-index */
                 pointer-events: none; /* Let clicks pass through empty space */
             `;
-            document.body.appendChild(container);
+            document.body.appendChild(host);
+
+            const shadow = host.attachShadow({ mode: 'open' });
+
+            const style = document.createElement('style');
+            style.textContent = `
+                :host {
+                    font-family: 'Google Sans', Roboto, Arial, sans-serif;
+                }
+                .container {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 15px;
+                    max-height: 80vh;
+                    overflow-y: auto;
+                    padding: 10px;
+                }
+                .card {
+                    background: rgba(30, 30, 30, 0.85);
+                    backdrop-filter: blur(10px);
+                    -webkit-backdrop-filter: blur(10px);
+                    color: #e3e3e3;
+                    border: 1px solid rgba(255, 255, 255, 0.1);
+                    border-radius: 16px;
+                    padding: 16px;
+                    width: 320px;
+                    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+                    display: flex;
+                    flex-direction: column;
+                    gap: 12px;
+                    pointer-events: auto;
+                    animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+                    transition: transform 0.2s ease, box-shadow 0.2s ease;
+                }
+                .card:hover {
+                    transform: translateY(-2px);
+                    box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+                }
+                @keyframes fadeIn {
+                    from { opacity: 0; transform: translateY(20px); }
+                    to { opacity: 1; transform: translateY(0); }
+                }
+                .title {
+                    font-size: 14px;
+                    font-weight: 500;
+                    color: #e8eaed;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                }
+                .badge {
+                    background: rgba(138, 180, 248, 0.2);
+                    color: #8ab4f8;
+                    padding: 2px 8px;
+                    border-radius: 10px;
+                    font-size: 11px;
+                    font-weight: 600;
+                }
+                .preview-img {
+                    width: 100%;
+                    height: auto;
+                    max-height: 200px;
+                    object-fit: contain;
+                    border-radius: 8px;
+                    background: rgba(0,0,0,0.5);
+                    border: 1px solid rgba(255,255,255,0.05);
+                }
+                .btn-group {
+                    display: flex;
+                    gap: 10px;
+                    justify-content: space-between;
+                    align-items: stretch;
+                    margin-top: 8px;
+                }
+                .btn-column {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 6px;
+                    justify-content: center;
+                }
+                .btn-row {
+                    display: flex;
+                    gap: 8px;
+                    align-items: stretch;
+                }
+                button {
+                    font-family: inherit;
+                    cursor: pointer;
+                    transition: all 0.2s ease;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                button:active {
+                    transform: scale(0.96);
+                }
+                button:disabled {
+                    opacity: 0.5;
+                    cursor: not-allowed;
+                    transform: none;
+                }
+                .btn-text {
+                    padding: 6px 12px;
+                    border: none;
+                    background: transparent;
+                    color: #9aa0a6;
+                    border-radius: 12px;
+                    font-size: 12px;
+                    font-weight: 500;
+                }
+                .btn-text:hover { background: rgba(255,255,255,0.1); color: #e8eaed; }
+                .btn-text.danger:hover { background: rgba(217, 48, 37, 0.1); color: #f28b82; }
+
+                .btn-primary {
+                    padding: 8px 16px;
+                    border: none;
+                    background: #8ab4f8;
+                    color: #202124;
+                    border-radius: 18px;
+                    font-size: 13px;
+                    font-weight: 600;
+                    height: auto;
+                }
+                .btn-primary:hover { background: #aecbfa; box-shadow: 0 0 12px rgba(138, 180, 248, 0.4); }
+
+                .btn-success {
+                    padding: 8px 16px;
+                    border: none;
+                    background: #81c995;
+                    color: #202124;
+                    border-radius: 18px;
+                    font-size: 13px;
+                    font-weight: 600;
+                    height: auto;
+                }
+                .btn-success:hover { background: #a8dab5; box-shadow: 0 0 12px rgba(129, 201, 149, 0.4); }
+
+                .control-group {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                    background: rgba(0,0,0,0.2);
+                    padding: 10px;
+                    border-radius: 10px;
+                }
+                .control-row {
+                    display: flex;
+                    gap: 6px;
+                    flex-wrap: wrap;
+                    align-items: center;
+                }
+                .chip {
+                    padding: 4px 10px;
+                    background: rgba(255,255,255,0.1);
+                    border: 1px solid transparent;
+                    border-radius: 12px;
+                    cursor: pointer;
+                    font-size: 11px;
+                    color: #bdc1c6;
+                    transition: all 0.2s;
+                    user-select: none;
+                }
+                .chip:hover {
+                    background: rgba(255,255,255,0.15);
+                }
+                .chip.active-ratio {
+                    background: rgba(138, 180, 248, 0.15);
+                    color: #8ab4f8;
+                    border-color: rgba(138, 180, 248, 0.5);
+                }
+                .chip.active-anchor {
+                    background: rgba(129, 201, 149, 0.15);
+                    color: #81c995;
+                    border-color: rgba(129, 201, 149, 0.5);
+                }
+                .save-default {
+                    margin-left: auto;
+                    cursor: pointer;
+                    font-size: 12px;
+                    color: #8ab4f8;
+                    padding: 4px 8px;
+                    border-radius: 4px;
+                    transition: background 0.2s;
+                }
+                .save-default:hover {
+                    background: rgba(138, 180, 248, 0.1);
+                }
+
+                /* Custom Scrollbar for container */
+                .container::-webkit-scrollbar { width: 6px; }
+                .container::-webkit-scrollbar-track { background: transparent; }
+                .container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+                .container::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.3); }
+            `;
+            shadow.appendChild(style);
+
+            const container = document.createElement('div');
+            container.className = 'container';
+            shadow.appendChild(container);
         }
-        return container;
+        return host.shadowRoot.querySelector('.container');
     }
 
     async function showDownloadPrompt(previewUrl, downloadUrl, filename) {
@@ -110,113 +303,46 @@
         });
 
         const card = document.createElement('div');
-        card.style.cssText = `
-            background: #1e1e1e;
-            color: #e3e3e3;
-            border: 1px solid #444;
-            border-radius: 12px;
-            padding: 12px;
-            width: 320px;
-            box-shadow: 0 8px 16px rgba(0,0,0,0.5);
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            font-family: 'Google Sans', Roboto, sans-serif;
-            pointer-events: auto; /* Re-enable clicks on card */
-            animation: fadeIn 0.3s ease-out;
-        `;
+        card.className = 'card';
 
-        // Add fade-in animation style if not present
-        if (!document.getElementById('gemini-dl-styles')) {
-            const style = document.createElement('style');
-            style.id = 'gemini-dl-styles';
-            style.textContent = `@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }`;
-            document.head.appendChild(style);
-        }
-
-        const title = document.createElement('div');
-        title.textContent = "New Image Detected";
-        title.style.cssText = "font-size: 14px; font-weight: 500; color: #aaa;";
+        const titleRow = document.createElement('div');
+        titleRow.className = 'title';
+        titleRow.innerHTML = `<span>Image Detected</span><span class="badge">Pro</span>`;
 
         const img = document.createElement('img');
         img.src = previewUrl;
-        img.style.cssText = `
-            width: 100%;
-            height: auto;
-            max-height: 200px;
-            object-fit: contain;
-            border-radius: 6px;
-            background: #000;
-            border: 1px solid #333;
-        `;
+        img.className = 'preview-img';
 
         const btnGroup = document.createElement('div');
-        btnGroup.style.cssText = "display: flex; gap: 10px; justify-content: space-between; align-items: stretch; margin-top: 10px;";
+        btnGroup.className = 'btn-group';
 
         // Left Column: Dismiss & Close All
         const leftColumn = document.createElement('div');
-        leftColumn.style.cssText = "display: flex; flex-direction: column; gap: 4px; justify-content: center;";
+        leftColumn.className = 'btn-column';
 
         const btnCancel = document.createElement('button');
         btnCancel.textContent = "Dismiss";
-        btnCancel.style.cssText = `
-            padding: 4px 12px;
-            border: none;
-            background: transparent;
-            color: #aaa;
-            border-radius: 12px;
-            cursor: pointer;
-            font-size: 11px;
-            transition: background 0.2s;
-            text-align: center;
-        `;
-        btnCancel.onmouseover = () => btnCancel.style.background = '#333';
-        btnCancel.onmouseout = () => btnCancel.style.background = 'transparent';
+        btnCancel.className = 'btn-text';
         btnCancel.onclick = () => closeCard();
 
         const btnCloseAll = document.createElement('button');
         btnCloseAll.textContent = "Close All";
-        btnCloseAll.style.cssText = `
-            padding: 4px 12px;
-            border: none;
-            background: transparent;
-            color: #d93025;
-            border-radius: 12px;
-            cursor: pointer;
-            font-size: 11px;
-            transition: background 0.2s;
-            text-align: center;
-        `;
-        btnCloseAll.onmouseover = () => btnCloseAll.style.background = '#3c4043';
-        btnCloseAll.onmouseout = () => btnCloseAll.style.background = 'transparent';
+        btnCloseAll.className = 'btn-text danger';
         btnCloseAll.onclick = () => {
+            // Needs to dispatch on main document to notify all shadow DOMs
             document.dispatchEvent(new CustomEvent('GeminiCloseAll'));
         };
 
         leftColumn.appendChild(btnCancel);
         leftColumn.appendChild(btnCloseAll);
 
-        // Right Group: Clean & Download (Vertical centering with left column)
+        // Right Group: Clean & Download
         const rightGroup = document.createElement('div');
-        rightGroup.style.cssText = "display: flex; gap: 10px; align-items: center;";
+        rightGroup.className = 'btn-row';
 
         const btnDownload = document.createElement('button');
         btnDownload.textContent = "Download";
-        btnDownload.style.cssText = `
-            padding: 8px 16px;
-            border: none;
-            background: #8ab4f8; /* Google Blueish */
-            color: #202124;
-            border-radius: 18px;
-            cursor: pointer;
-            font-size: 13px;
-            font-weight: 600;
-            transition: background 0.2s;
-            height: 36px; /* Explicit height to match stack */
-            display: flex; align-items: center;
-        `;
-        btnDownload.onmouseover = () => btnDownload.style.background = '#aecbfa';
-        btnDownload.onmouseout = () => btnDownload.style.background = '#8ab4f8';
+        btnDownload.className = 'btn-primary';
         btnDownload.onclick = async () => {
             const originalText = btnDownload.textContent;
             btnDownload.textContent = "Requesting...";
@@ -249,13 +375,13 @@
 
         // Create UI Controls for Ratio and Anchor
         const controlGroup = document.createElement('div');
-        controlGroup.style.cssText = "display: flex; flex-direction: column; gap: 8px; margin: 5px 0;";
+        controlGroup.className = 'control-group';
 
         // 比例选择
         const ratioRow = document.createElement('div');
-        ratioRow.style.cssText = "display: flex; gap: 5px; flex-wrap: wrap;";
+        ratioRow.className = 'control-row';
         const ratios = [
-            { label: '原图', val: 'none' },
+            { label: 'Original', val: 'none' },
             { label: '1:1', val: '1' },
             { label: '3:4', val: '0.75' },
             { label: '4:3', val: '1.33' },
@@ -264,14 +390,14 @@
         let selectedRatio = defaults.savedRatio;
 
         // Helper to update active state
-        const updateChips = (container, selectedVal) => {
+        const updateChips = (container, selectedVal, activeClass) => {
             Array.from(container.children).forEach(c => {
-                if (c.dataset.val === selectedVal) {
-                    c.style.background = container === ratioRow ? '#1a73e8' : '#34a853';
-                    c.style.color = '#fff';
-                } else {
-                    c.style.background = '#333';
-                    c.style.color = '#aaa';
+                if(c.classList.contains('chip')) {
+                    if (c.dataset.val === selectedVal) {
+                        c.classList.add(activeClass);
+                    } else {
+                        c.classList.remove(activeClass);
+                    }
                 }
             });
         };
@@ -280,24 +406,24 @@
             const chip = document.createElement('span');
             chip.textContent = r.label;
             chip.dataset.val = r.val;
-            chip.style.cssText = "padding: 4px 8px; background: #333; border-radius: 4px; cursor: pointer; font-size: 11px; color: #aaa; transition: 0.2s;";
+            chip.className = 'chip';
             chip.onclick = () => {
                 selectedRatio = r.val;
-                updateChips(ratioRow, selectedRatio);
+                updateChips(ratioRow, selectedRatio, 'active-ratio');
             };
             ratioRow.appendChild(chip);
         });
-        updateChips(ratioRow, selectedRatio); // Init with default
+        updateChips(ratioRow, selectedRatio, 'active-ratio'); // Init with default
 
         // 对齐方式选择
         const anchorRow = document.createElement('div');
-        anchorRow.style.cssText = "display: flex; gap: 5px; flex-wrap: wrap;";
+        anchorRow.className = 'control-row';
         const anchors = [
-            { label: '居中', val: 'center' },
-            { label: '顶', val: 'top' },
-            { label: '底', val: 'bottom' },
-            { label: '左', val: 'left' },
-            { label: '右', val: 'right' }
+            { label: 'Center', val: 'center' },
+            { label: 'Top', val: 'top' },
+            { label: 'Bottom', val: 'bottom' },
+            { label: 'Left', val: 'left' },
+            { label: 'Right', val: 'right' }
         ];
         let selectedAnchor = defaults.savedAnchor;
 
@@ -305,14 +431,14 @@
             const chip = document.createElement('span');
             chip.textContent = a.label;
             chip.dataset.val = a.val;
-            chip.style.cssText = "padding: 4px 8px; background: #333; border-radius: 4px; cursor: pointer; font-size: 11px; color: #aaa; transition: 0.2s;";
+            chip.className = 'chip';
             chip.onclick = () => {
                 selectedAnchor = a.val;
-                updateChips(anchorRow, selectedAnchor);
+                updateChips(anchorRow, selectedAnchor, 'active-anchor');
             };
             anchorRow.appendChild(chip);
         });
-        updateChips(anchorRow, selectedAnchor); // Init with default
+        updateChips(anchorRow, selectedAnchor, 'active-anchor'); // Init with default
 
         // --- Sync Listener & Cleanup ---
         const onSettingsChanged = (e) => {
@@ -338,23 +464,21 @@
 
         // --- Save Settings Button ---
         const btnSaveSettings = document.createElement('span');
-        btnSaveSettings.textContent = "💾 设为默认";
+        btnSaveSettings.textContent = "💾 Set Default";
         btnSaveSettings.title = "Save current ratio/anchor as default";
-        btnSaveSettings.style.cssText = "margin-left: auto; cursor: pointer; font-size: 11px; color: #8ab4f8; padding: 4px; display: flex; align-items: center;";
+        btnSaveSettings.className = 'save-default';
         btnSaveSettings.onclick = (e) => {
-            e.stopPropagation(); // prevent card click
+            e.stopPropagation();
             chrome.storage.sync.set({
                 savedRatio: selectedRatio,
                 savedAnchor: selectedAnchor
             }, () => {
-                // Broadcast change to other cards
                 document.dispatchEvent(new CustomEvent('GeminiSettingsChanged', {
                     detail: { ratio: selectedRatio, anchor: selectedAnchor }
                 }));
 
-                const originalText = btnSaveSettings.textContent;
-                btnSaveSettings.textContent = "✅ 已保存";
-                setTimeout(() => btnSaveSettings.textContent = "💾 设为默认", 1500);
+                btnSaveSettings.textContent = "✅ Saved";
+                setTimeout(() => btnSaveSettings.textContent = "💾 Set Default", 1500);
             });
         };
         anchorRow.appendChild(btnSaveSettings);
@@ -364,26 +488,13 @@
 
         // Insert before buttons
         const btnClean = document.createElement('button');
-        btnClean.textContent = "去水印保存";
-        btnClean.style.cssText = `
-            padding: 8px 16px;
-            border: none;
-            background: #34a853; /* Google Green */
-            color: #fff;
-            border-radius: 18px;
-            cursor: pointer;
-            font-size: 13px;
-            font-weight: 600;
-            transition: background 0.2s;
-        `;
-        btnClean.onmouseover = () => btnClean.style.background = '#46b966';
-        btnClean.onmouseout = () => btnClean.style.background = '#34a853';
+        btnClean.textContent = "Clean & Save";
+        btnClean.className = 'btn-success';
 
         btnClean.onclick = async () => {
             const originalText = btnClean.textContent;
-            btnClean.textContent = "重建中...";
+            btnClean.textContent = "Processing...";
             btnClean.disabled = true;
-            btnClean.style.opacity = "0.7";
 
             let objectUrlToRevoke = null;
 
@@ -545,45 +656,34 @@
                         let cleanFilename = "Clean_" + filename.replace(/\.[^/.]+$/, "") + ".png";
                         await safeSendMessage({ action: "download", url: objectUrlToRevoke, filename: cleanFilename });
 
-                        btnClean.textContent = "✅ 已无损导出";
+                        btnClean.textContent = "✅ Exported";
                         setTimeout(() => {
                             btnClean.textContent = originalText;
                             btnClean.disabled = false;
-                            btnClean.style.opacity = "1";
                         }, 1500);
                     }
                 }, 'image/png');
 
             } catch (e) {
                 console.error(e);
-                btnClean.textContent = "失败";
+                btnClean.textContent = "Failed";
                 btnClean.disabled = false;
-                btnClean.style.opacity = "1";
             } finally {
                 if (objectUrlToRevoke) setTimeout(() => URL.revokeObjectURL(objectUrlToRevoke), 5000);
             }
         };
 
         // Final Assembly
-        rightGroup.style.alignItems = 'stretch'; // Ensure buttons stretch to match stack height
-        btnDownload.style.height = 'auto'; // Remove fixed height to allow stretch
-
-        // Ensure Clean button also stretches and looks consistent
-        btnClean.style.height = 'auto';
-        btnClean.style.display = 'flex';
-        btnClean.style.alignItems = 'center';
-
         rightGroup.appendChild(btnClean);
         rightGroup.appendChild(btnDownload);
 
         btnGroup.appendChild(leftColumn);
         btnGroup.appendChild(rightGroup);
 
-        card.appendChild(title);
+        card.appendChild(titleRow);
         card.appendChild(img);
-        card.appendChild(controlGroup); // Add controls to card
+        card.appendChild(controlGroup);
         card.appendChild(btnGroup);
-        // footerRow removed
         container.appendChild(card);
     }
 
